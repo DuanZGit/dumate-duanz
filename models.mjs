@@ -71,24 +71,49 @@ function saveSnapshot(path, catalog) {
   }
 }
 
+const catalogCache = new Map()
+const fileStamp = (path) => {
+  try {
+    const st = statSync(path, { bigint: true })
+    return `${st.mtimeNs}:${st.size}`
+  } catch { return "-" }
+}
+let defaultModels
+
+function defaultCatalog() {
+  if (defaultModels) return defaultModels
+  try { defaultModels = fromSnapshot(readJson(new URL("./models.default.json", import.meta.url))) } catch { defaultModels = {} }
+  return defaultModels
+}
+
 export function loadModels({ sourcePath, snapshotPath, stateDir, userDataDir, env = process.env } = {}) {
   const store = join(stateDir || join(env.XDG_CONFIG_HOME || join(homedir(), ".config"), "magpie"), "dumate-duanz")
   snapshotPath ??= join(store, "models.snapshot.json")
   sourcePath ??= discoverConfig({ userDataDir, env })
+  const cacheKey = `${sourcePath ?? ""}\u0000${snapshotPath}\u0000${sourcePath ? fileStamp(sourcePath) : "-"}\u0000${fileStamp(snapshotPath)}`
+  const cached = catalogCache.get(cacheKey)
+  if (cached) return cached
+  let models = null
   try {
     if (!sourcePath) throw new Error("Desktop model source unavailable")
     const catalog = importModels(readJson(sourcePath))
-    try {
-      if (JSON.stringify(readJson(snapshotPath)) === JSON.stringify(catalog)) return catalog.models
-    } catch {}
-    try {
-      if (snapshotPath === join(store, "models.snapshot.json")) mkdirSync(store, { recursive: true, mode: 0o700 })
-      saveSnapshot(snapshotPath, catalog)
-    } catch {}
-    return catalog.models
-  } catch {
-    try { return fromSnapshot(readJson(snapshotPath)) } catch {}
-    try { return fromSnapshot(readJson(new URL("./models.default.json", import.meta.url))) } catch {}
-    return {}
+    models = catalog.models
+    let same = false
+    try { same = JSON.stringify(readJson(snapshotPath)) === JSON.stringify(catalog) } catch {}
+    if (!same) {
+      try {
+        if (snapshotPath === join(store, "models.snapshot.json")) mkdirSync(store, { recursive: true, mode: 0o700 })
+        saveSnapshot(snapshotPath, catalog)
+      } catch {}
+    }
+  } catch {}
+  if (!models) {
+    try { models = fromSnapshot(readJson(snapshotPath)) } catch {}
   }
+  if (!models) models = defaultCatalog()
+  if (catalogCache.size >= 32) catalogCache.clear()
+  catalogCache.set(cacheKey, models)
+  const finalKey = `${sourcePath ?? ""}\u0000${snapshotPath}\u0000${sourcePath ? fileStamp(sourcePath) : "-"}\u0000${fileStamp(snapshotPath)}`
+  if (finalKey !== cacheKey) catalogCache.set(finalKey, models)
+  return models
 }

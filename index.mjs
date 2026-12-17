@@ -33,7 +33,7 @@ const GATEWAY_BASE = "https://dumate-svc.baidu.com/gateway/apis/v1"
 // Track the newest desktop release (DuMate 文档「个人版更新动态」): it does not
 // gate the console or gateway API — 1.0.60/0.82/0.91 all answer identically —
 // but staying current keeps the client fingerprint plausible.
-const CLIENT_VERSION = "1.0.91"
+const CLIENT_VERSION = "1.0.102"
 
 const UA =
   `Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) DuMate/${CLIENT_VERSION} Chrome/130.0.0.0 Electron/33.0.0 Safari/537.36`
@@ -335,18 +335,28 @@ async function inlineRemoteImages(bodyText) {
   let body
   try { body = JSON.parse(bodyText) } catch { return bodyText }
   if (!Array.isArray(body?.messages)) return bodyText
-  let touched = false
+  const targets = []
   for (const msg of body.messages) {
     if (!Array.isArray(msg?.content)) continue
     for (const part of msg.content) {
       const url = part?.image_url?.url
-      if (typeof url !== "string" || !/^https?:\/\//i.test(url)) continue
-      try {
-        part.image_url.url = await toDataUri(url)
-        touched = true
-      } catch {}
+      if (typeof url === "string" && /^https?:\/\//i.test(url)) targets.push({ part, url })
     }
   }
+  if (!targets.length) return bodyText
+  const downloads = new Map() // url -> Promise<data URI>, so duplicates download once
+  let touched = false
+  await Promise.all(targets.map(async ({ part, url }) => {
+    let pending = downloads.get(url)
+    if (!pending) {
+      pending = toDataUri(url)
+      downloads.set(url, pending)
+    }
+    try {
+      part.image_url.url = await pending
+      touched = true
+    } catch {}
+  }))
   return touched ? JSON.stringify(body) : bodyText
 }
 
@@ -839,4 +849,5 @@ export const _internal = {
   iconFromPluginDir,
   iconFromDesktopApp,
   iconFromBundle,
+  inlineRemoteImages,
 }

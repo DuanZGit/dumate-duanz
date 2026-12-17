@@ -30,7 +30,7 @@ if (!entry?.access) {
 }
 const cookie = String(entry.access).replace(/^cookie:/, "");
 const UA =
-  "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) DuMate/1.0.91 Chrome/130.0.0.0 Electron/33.0.0 Safari/537.36";
+  "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) DuMate/1.0.102 Chrome/130.0.0.0 Electron/33.0.0 Safari/537.36";
 
 const H = {
   Cookie: cookie,
