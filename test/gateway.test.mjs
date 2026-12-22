@@ -67,6 +67,29 @@ test("credentials are sent only to the official chat endpoint, without redirects
   } finally { globalThis.fetch = originalFetch }
 })
 
+test("embeddings and rerank requests are forwarded to the gateway; other paths stay refused", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "dumate-embed-"))
+  try {
+    const hooks = await DuMatePlugin({ directory: dir })
+    const loader = await hooks.auth.loader(async () => ({ type: "oauth", accountId: "acc-1", cookies: [{ name: "bce-sessionid", value: "FAKE-SESSION-EMBED", domain: ".baidu.com" }] }))
+    const originalFetch = globalThis.fetch
+    const seen = []
+    try {
+      globalThis.fetch = async (url, init) => {
+        const u = String(url)
+        if (u.includes("/api/dumate/app/token/get")) return Response.json({ code: 0, result: { token: "FAKE-TOKEN", expired_at: new Date(Date.now() + 3600000).toISOString() } })
+        seen.push(u)
+        return Response.json({ object: "list", data: [] })
+      }
+      const base = "https://dumate-svc.baidu.com/gateway/apis/v1"
+      assert.equal((await loader.fetch(base + "/embeddings", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ model: "qwen3-embedding-4b", input: "hi" }) })).status, 200)
+      assert.equal((await loader.fetch(base + "/rerank", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ model: "qwen3-reranker-4b", query: "q", documents: ["a"] }) })).status, 200)
+      assert.deepEqual(seen, [base + "/embeddings", base + "/rerank"])
+      assert.equal((await loader.fetch(base + "/images/generations", { method: "POST", body: "{}" })).status, 400)
+    } finally { globalThis.fetch = originalFetch }
+  } finally { rmSync(dir, { recursive: true, force: true }) }
+})
+
 test("remote image URLs are inlined as data URIs before the chat call; failures pass through", async () => {
   const hooks = await DuMatePlugin()
   const loader = await hooks.auth.loader(async () => ({ type: "oauth", cookies: [{ name: "bce-sessionid", value: "FAKE-SESSION", domain: ".baidu.com" }] }))

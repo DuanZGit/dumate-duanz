@@ -24,7 +24,7 @@ export function importModels(config) {
   for (const [key, value] of Object.entries(source)) {
     const id = value?.id ?? key
     if (!validId(key) || !validId(id) || !value || typeof value !== "object") continue
-    if ((key.startsWith("model-") && key !== "model-text") || /(?:embedding|reranker|ocr|^llm-mock$|^dumate-image)/i.test(key)) {
+    if (/^llm-mock$/i.test(key)) {
       excluded++
       continue
     }
@@ -52,20 +52,22 @@ export function importModels(config) {
     }
     if (cost) models[key].cost = cost
   }
-  if (!Object.keys(models).length) throw new Error("No chat models in DuMate catalog")
+  if (!Object.keys(models).length) throw new Error("No models in DuMate catalog")
   return { schema: 1, models, excluded }
 }
 
-// Live catalog from the gateway's OpenAI-compatible /models endpoint. Same
-// filter rules as importModels: chat entries only — internal routing/mock/
-// OCR/embedding/reranker ids and the image generator are dropped.
+// Live catalog from the gateway's OpenAI-compatible /models endpoint. Every
+// entry with a usable id and limits is kept: chat models, embedding/rerank,
+// OCR, the image generator and the internal model-* ids the desktop app calls
+// (the user asked for all of them; magpie tells embedding/rerank apart by
+// name). Only the mock entry is dropped.
 export function importLiveModels(data) {
   const list = Array.isArray(data) ? data : Array.isArray(data?.data) ? data.data : []
   const models = Object.create(null)
   for (const raw of list) {
     const id = raw?.id
     if (!validId(id)) continue
-    if ((id.startsWith("model-") && id !== "model-text") || /(?:embedding|reranker|ocr|^llm-mock$|^dumate-image)/i.test(id)) continue
+    if (/^llm-mock$/i.test(id)) continue
     const context = raw?.limit?.input ?? raw?.limit?.context
     const output = raw?.limit?.output
     if (!positive(context) || !positive(output)) continue

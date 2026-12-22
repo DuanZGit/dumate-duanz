@@ -423,6 +423,12 @@ async function inlineRemoteImages(bodyText) {
 
 // ---- Gateway token (single-flight cache) ------------------------------------
 
+// Paths the loader forwards to the DuMate gateway. Chat is the original
+// one; embeddings and rerank are what the gateway serves for
+// qwen3-embedding-4b and qwen3-reranker-4b (both verified live). Anything
+// else is refused so credentials never leave for another endpoint.
+const FORWARD_PATHS = ["/chat/completions", "/embeddings", "/rerank"]
+
 const tokenCache = new Map() // cookieHeader -> { token, expiresAt, pending }
 
 // Gateway model list, refreshed at most every 10 minutes per signed-in cookie
@@ -601,8 +607,8 @@ export const DuMatePlugin = async (input = {}) => {
             let target
             try { target = new URL(req ? req.url : String(input)) } catch {}
             const gateway = new URL(GATEWAY_BASE)
-            if (!target || target.origin !== gateway.origin || target.pathname !== gateway.pathname + "/chat/completions" || target.username || target.password) {
-              return new Response(JSON.stringify({ error: { message: "DuMate only accepts its official chat endpoint", type: "invalid_request_error" } }), { status: 400, headers: { "Content-Type": "application/json" } })
+            if (!target || target.origin !== gateway.origin || !FORWARD_PATHS.some((p) => target.pathname === gateway.pathname + p) || target.username || target.password) {
+              return new Response(JSON.stringify({ error: { message: "DuMate only accepts its official chat, embeddings and rerank endpoints", type: "invalid_request_error" } }), { status: 400, headers: { "Content-Type": "application/json" } })
             }
             let bodyText = init?.body
             if (bodyText === undefined && req) bodyText = await req.clone().text()

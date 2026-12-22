@@ -68,7 +68,7 @@ test("invariant: parseCookieString round-trips simple tokens and requires bce-se
   ], "console.bce.baidu.com"), "")
 })
 
-test("invariant: importModels never emits non-chat, malformed or colliding entries", () => {
+test("invariant: importModels never emits malformed or colliding entries", () => {
   const rand = rng(0x5eed)
   const keys = ["deepseek-v41-flash", "model-text", "model-other", "qwen3-embedding-4b", "llm-mock", "dumate-image-x", "bad id", "GLM-53"]
   for (let i = 0; i < 100; i++) {
@@ -91,8 +91,7 @@ test("invariant: importModels never emits non-chat, malformed or colliding entri
       assert.match(key, /^[a-zA-Z0-9][a-zA-Z0-9._/-]{0,159}$/)
       assert.ok(m.limit.context > 0 && m.limit.output > 0)
       assert.ok(m.modalities.input.includes("text"))
-      assert.ok(!/(?:embedding|reranker|ocr|^llm-mock$|^dumate-image)/i.test(key))
-      assert.ok(!key.startsWith("model-") || key === "model-text")
+      assert.ok(!/^llm-mock$/i.test(key))
     }
   }
 })
@@ -207,15 +206,17 @@ test("invariant: device id is per-account and persisted", () => {
   }
 })
 
-test("invariant: importLiveModels keeps chat models and maps thinking to reasoning", () => {
+test("invariant: importLiveModels keeps chat, embedding, rerank and internal ids and maps thinking to reasoning", () => {
   const models = importLiveModels({ data: [
     { id: "model-routing", limit: { input: 1000, output: 100 } },
     { id: "model-text", limit: { input: 1000, output: 100 }, modalities: { input: ["text", "image"] }, thinking: { mode: "never" } },
     { id: "kimi-k31", limit: { input: 100000, output: 10000 }, modalities: { input: ["text", "image", "video"] }, thinking: { mode: "switchable" } },
     { id: "qwen3-embedding-4b", limit: { input: 1000, output: 100 } },
+    { id: "qwen3-reranker-4b", limit: { input: 1000, output: 100 } },
+    { id: "llm-mock", limit: { input: 1000, output: 100 } },
     { id: "no-limit" },
   ] })
-  assert.deepEqual(Object.keys(models).sort(), ["kimi-k31", "model-text"])
+  assert.deepEqual(Object.keys(models).sort(), ["kimi-k31", "model-routing", "model-text", "qwen3-embedding-4b", "qwen3-reranker-4b"])
   assert.equal(models["kimi-k31"].reasoning, true)
   assert.equal(models["kimi-k31"].attachment, true)
   assert.equal(models["kimi-k31"].limit.context, 100000)

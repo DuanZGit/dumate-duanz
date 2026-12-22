@@ -81,6 +81,12 @@ export const NAMES = {
   "kimi-k31": "Kimi K3.1",
   "model-text": "自动路由（默认）",
   "qwen2.5-vl-32b-instruct": "Qwen2.5-VL-32B",
+  "qwen3-embedding-4b": "Qwen3 Embedding 4B",
+  "qwen3-reranker-4b": "Qwen3 Reranker 4B",
+  "qianfan-ocr": "千帆 OCR",
+  "dumate-image0.1": "DuMate 生图 0.1",
+  "model-tm-deepseek": "内部·DeepSeek（tm）",
+  "model-tm-qwen-small": "内部·Qwen Small（tm）",
   "qwen3.5-27b": "Qwen3.5-27B",
   "qwen3.5-35b-a3b": "Qwen3.5-35B-A3B",
   "qwen3.5-397b-a17b": "Qwen3.5-397B-A17B",
@@ -118,5 +124,7 @@ export function costOf(id) {
 // Just the readable name. No ratio here: magpie computes and shows its own
 // ratio from the cost above, and two numbers on one model contradict.
 export function label(id, fallback) {
-  return NAMES[id] ?? fallback ?? id
+  if (NAMES[id]) return NAMES[id]
+  if (id.startsWith("model-") && id !== "model-text") return `内部·${id}`
+  return fallback ?? id
 }

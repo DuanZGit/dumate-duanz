@@ -98,10 +98,10 @@ input 侧只实测了四个（DeepSeek-V4.1 Flash 0.611、Kimi K3 1.213、Qwen3.
 
 - 使用实际 API `id`；显示名称可能是别名，例如旧的 `glm-5` 配置实际指向 `model-text`。
 - 保留配置声明的上下文、输出上限和输入模态；输入上限来自 `limit.context`，没有时取 `limit.input`。
-- 排除内部任务路由、mock、OCR、embedding、reranker 和专用图像生成入口；重复别名去重。
+- 保留网关返回的全部条目：对话模型、`qwen3-embedding-4b`、`qwen3-reranker-4b`、`qianfan-ocr`、`dumate-image0.1` 以及内部 `model-*` 路由；只排除 mock 与重复别名。embedding/rerank 的类型由 magpie 按模型名识别。
 - 保留用户在 magpie 中自定义的模型和设置。
 
-模型清单优先从网关的 `/gateway/apis/v1/models` 实时拉取（每 10 分钟缓存一次，`provider.models` 钩子）；拉不到时回退到本地桌面配置/快照/包内参考清单。2026-12-22 的实时清单中有 19 个对话入口，包括豆包、文心、GLM、Kimi、Qwen 和自动路由；旧的 `deepseek-v41-flash`、`glm-53`、`glm-53-flash`、`kimi-k3` 等已从网关下架，继续请求会返回 `403 model_access_denied`。**清单存在不代表账号有调用权限或每个模型均已测试。**
+模型清单优先从网关的 `/gateway/apis/v1/models` 实时拉取（每 10 分钟缓存一次，`provider.models` 钩子）；拉不到时回退到本地桌面配置/快照/包内参考清单。2026-12-22 的实时清单有 42 个 id：19 个对话入口（豆包、文心、GLM、Kimi、Qwen 和自动路由）、`qwen3-embedding-4b`、`qwen3-reranker-4b`、`qianfan-ocr`、`dumate-image0.1`，以及 19 个内部 `model-*` 路由（其中 `model-tm-deepseek`、`model-tm-qwen-small` 经 chat 实测 200）。旧的 `deepseek-v41-flash`、`glm-53`、`glm-53-flash`、`kimi-k3`、`ernie-4.5-turbo-vl-32k` 等已从网关下架，继续请求返回 `403 model_access_denied`。**清单存在不代表账号有调用权限或每个模型均已测试。**
 
 `dumate/kimi-k31` 的渠道配置为 1,048,576 tokens 输入/上下文、128,000 tokens 最大输出，支持图像和视频输入；这是渠道声明，没有进行百万 tokens 极限测试。该模型通过本机小请求已返回成功（2026-12-22）。其他模型未逐一测试。
 
@@ -119,7 +119,7 @@ magpie provider test dumate kimi-k31
 
 沿用上游的三种方式：桌面登录态、浏览器登录后手动复制请求头 Cookie、直接粘贴 Cookie。浏览器方式需要完整请求头 Cookie；`document.cookie` 无法读取 httpOnly 字段。请只在本机 magpie 的登录界面操作，不要把 Cookie 发给维护者或贴进工单。
 
-magpie 将登录态保存到自己的 `plugin-auth.json`；本插件不另存认证快照。Cookie 用于百度官方控制台的 token/积分接口，换取的 token 用于 `https://dumate-svc.baidu.com/gateway/apis/v1/chat/completions`。聊天请求只允许该地址并拒绝重定向。不会向作者服务器上传凭证或对话，也不会调用配置里的 `127.0.0.1` 代理地址。
+magpie 将登录态保存到自己的 `plugin-auth.json`；本插件不另存认证快照。Cookie 用于百度官方控制台的 token/积分接口，换取的 token 用于 `https://dumate-svc.baidu.com/gateway/apis/v1` 下的 `/chat/completions`、`/embeddings`、`/rerank`。请求只允许这三个路径并拒绝重定向。不会向作者服务器上传凭证或对话，也不会调用配置里的 `127.0.0.1` 代理地址。
 
 提供积分用量、到期信息和签到 hook；积分数额以服务器返回为准。签到由 magpie 的设置控制。本插件沿用桌面账号积分，不会生成百度云 API key。
 
