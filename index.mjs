@@ -17,8 +17,9 @@
 //                 will NOT work); no DuMate install needed
 //   3. manual   — paste a "name=value; ..." cookie string directly
 
-import { createDecipheriv } from "node:crypto"
-import { readFileSync, statSync } from "node:fs"
+import { createDecipheriv, createHmac, randomUUID } from "node:crypto"
+import { mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs"
+import { homedir } from "node:os"
 import { join } from "node:path"
 import { desktopUserDataDir } from "./paths.mjs"
 import { loadModels } from "./models.mjs"
@@ -30,13 +31,19 @@ const CONSOLE_BASE = "https://console.bce.baidu.com"
 const LOGIN_URL = "https://login.bce.baidu.com/?from=oa_dumate&redirect=https%3A%2F%2Fconsole.bce.baidu.com%2F"
 const GATEWAY_BASE = "https://dumate-svc.baidu.com/gateway/apis/v1"
 
-// Track the newest desktop release (DuMate 文档「个人版更新动态」): it does not
-// gate the console or gateway API — 1.0.60/0.82/0.91 all answer identically —
-// but staying current keeps the client fingerprint plausible.
-const CLIENT_VERSION = "1.0.102"
+// Track the newest desktop release (DuMate 文档「个人版更新动态」). Console
+// reads and the gateway do not gate on it, but since 2026-12-20 the check-in
+// write endpoint rejects requests that do not present the desktop client
+// shape, so this value must stay current.
+const CLIENT_VERSION = "1.0.103"
 
 const UA =
   `Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) DuMate/${CLIENT_VERSION} Chrome/130.0.0.0 Electron/33.0.0 Safari/537.36`
+
+// Desktop app UA for activity write endpoints; the server checks the whole
+// desktop shape as a set (see consolePost).
+const DESKTOP_UA =
+  `Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) qianfan-desktop-app/${CLIENT_VERSION} Chrome/150.0.7871.114 Electron/43.1.1 Safari/537.36`
 
 const TOKEN_TTL_MS = 60 * 60 * 1000 // refresh token hourly; server gives ~14h
 
@@ -267,8 +274,58 @@ async function consoleGet(path, cookieStr) {
   return payload?.result
 }
 
+// ---- Desktop client shape for activity writes ------------------------------
+
+// Since 2026-12-20 the check-in write endpoint rejects web-shaped requests
+// with code 410105 ("您当前版本无法参加此活动，请更新成最新版本"). The gate
+// checks the desktop shape as a set — client type, version, desktop UA, XHR
+// flag, csrftoken and a per-account device id — any one missing still fails.
+// The device id matches the desktop app's shape: a random GUID per account
+// hashed as 1|windows.<hmac-sha256(guid, "qianfan")>, persisted beside the
+// model snapshot so repeated runs present the same device.
+const DEVICE_ID_RE = /^1\|windows\.[0-9a-f]{64}$/
+const deviceCache = new Map()
+
+function deriveDeviceId(guid) {
+  const g = String(guid ?? "").trim()
+  if (!g) throw new Error("device guid required")
+  return `1|windows.${createHmac("sha256", g).update("qianfan").digest("hex")}`
+}
+
+function deviceIdFor(accountId, stateDir) {
+  const key = String(accountId || "default")
+  const store = join(
+    stateDir || join(process.env.XDG_CONFIG_HOME || join(homedir(), ".config"), "magpie"),
+    "dumate-duanz",
+  )
+  const path = join(store, "device.json")
+  let all = {}
+  try {
+    const parsed = JSON.parse(readFileSync(path, "utf8"))
+    if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) all = parsed
+  } catch {}
+  const saved = String(all[key] ?? "")
+  if (DEVICE_ID_RE.test(saved)) {
+    deviceCache.set(key, saved)
+    return saved
+  }
+  const cached = deviceCache.get(key)
+  if (cached) return cached
+  const id = deriveDeviceId(randomUUID())
+  deviceCache.set(key, id)
+  try {
+    mkdirSync(store, { recursive: true, mode: 0o700 })
+    const temp = `${path}.${randomUUID()}.tmp`
+    writeFileSync(temp, JSON.stringify({ ...all, [key]: id }, null, 2) + "\n", { mode: 0o600, flag: "wx" })
+    renameSync(temp, path)
+  } catch {
+    // Persistence is best-effort; the in-memory id stays stable for this process.
+  }
+  return id
+}
+
 // POST needs domain-filtered cookies + csrftoken header + XHR headers.
-async function consolePost(path, body, cookies) {
+async function consolePost(path, body, cookies, opts = {}) {
   const cookieStr = buildCookieHeader(cookies, "console.bce.baidu.com")
   const csrftoken = extractCsrfToken(cookies, "console.bce.baidu.com")
   const res = await fetch(`${CONSOLE_BASE}${path}`, {
@@ -280,7 +337,10 @@ async function consolePost(path, body, cookies) {
       Referer: `${CONSOLE_BASE}/`,
       Cookie: cookieStr,
       csrftoken,
-      "User-Agent": UA,
+      "User-Agent": DESKTOP_UA,
+      "X-Dumate-Client-Type": "desktop",
+      "dumate-version": CLIENT_VERSION,
+      ...(opts.deviceId ? { "X-Dumate-Device-Id": opts.deviceId } : {}),
       Accept: "application/json",
     },
     body: JSON.stringify(body ?? {}),
@@ -386,6 +446,7 @@ async function fetchGatewayToken(cookieHeader) {
 // ---- Plugin ----------------------------------------------------------------
 
 export const DuMatePlugin = async (input = {}) => {
+  const stateDir = input.directory
   const consoleCookies = async (auth) => {
     if (auth?.type !== "oauth" || !Array.isArray(auth.cookies) || !auth.cookies.length) throw signInError(auth)
     return auth.cookies
@@ -702,7 +763,9 @@ export const DuMatePlugin = async (input = {}) => {
             return { outcome: "failed", message: "签到超时，稍后自动重试" }
           }
           const beforePoints = parseFloat(before?.totalPoints ?? "0") || 0
-          await consolePost("/api/dumate/points/loginBonus", {}, cookies)
+          await consolePost("/api/dumate/points/loginBonus", {}, cookies, {
+            deviceId: deviceIdFor(auth.accountId, stateDir),
+          })
           let after = null
           try {
             after = await consoleGet("/api/dumate/points/loginBonusInfo", header)
@@ -850,4 +913,6 @@ export const _internal = {
   iconFromDesktopApp,
   iconFromBundle,
   inlineRemoteImages,
+  deriveDeviceId,
+  deviceIdFor,
 }

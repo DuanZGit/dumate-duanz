@@ -3,7 +3,7 @@ import assert from "node:assert/strict"
 import { mkdtempSync, writeFileSync, rmSync } from "node:fs"
 import { join } from "node:path"
 import { tmpdir } from "node:os"
-import { _internal } from "../index.mjs"
+import { DuMatePlugin, _internal } from "../index.mjs"
 import { importModels, loadModels } from "../models.mjs"
 
 // Deterministic PRNG so failures reproduce exactly.
@@ -137,6 +137,74 @@ test("invariant: inlineRemoteImages downloads concurrently, dedupes URLs and lea
     assert.ok(maxInFlight >= 2, "distinct images must download concurrently")
     assert.equal(await _internal.inlineRemoteImages("not-json"), "not-json")
   } finally { globalThis.fetch = originalFetch }
+})
+
+test("invariant: check-in POST carries the desktop client shape", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "dumate-checkin-"))
+  const originalFetch = globalThis.fetch
+  const calls = []
+  let infoCalls = 0
+  try {
+    globalThis.fetch = async (url, init = {}) => {
+      const u = String(url)
+      const method = String(init.method ?? "GET").toUpperCase()
+      calls.push({ url: u, method, headers: init.headers ?? {} })
+      if (u.includes("/api/dumate/points/loginBonusInfo")) {
+        infoCalls++
+        const hasIssued = infoCalls > 1
+        return new Response(
+          JSON.stringify({ code: 0, success: true, result: { hasIssued, totalPoints: hasIssued ? "1500" : "1000", totalTimes: 20 } }),
+          { status: 200, headers: { "content-type": "application/json" } },
+        )
+      }
+      if (u.includes("/api/dumate/points/loginBonus")) {
+        return new Response(
+          JSON.stringify({ code: 0, success: true, result: true }),
+          { status: 200, headers: { "content-type": "application/json" } },
+        )
+      }
+      return new Response("{}", { status: 404 })
+    }
+    const plugin = await DuMatePlugin({ directory: dir })
+    const auth = {
+      type: "oauth",
+      accountId: "acct-1",
+      cookies: [
+        { name: "bce-sessionid", value: "sess", domain: ".baidu.com" },
+        { name: "bce-user-info", value: "csrf-tok", domain: ".baidu.com" },
+      ],
+    }
+    const result = await plugin.auth.checkin(async () => auth)
+    assert.equal(result.outcome, "claimed")
+    assert.equal(result.credit, 500)
+    const post = calls.find((c) => c.method === "POST")
+    assert.ok(post, "check-in must POST")
+    const h = post.headers
+    assert.equal(h["X-Dumate-Client-Type"], "desktop")
+    assert.equal(h["X-Requested-With"], "XMLHttpRequest")
+    assert.equal(h["dumate-version"], "1.0.103")
+    assert.match(h["User-Agent"], /qianfan-desktop-app\/1\.0\.103/)
+    assert.match(h["X-Dumate-Device-Id"], /^1\|windows\.[0-9a-f]{64}$/)
+    assert.equal(h.csrftoken, "csrf-tok")
+  } finally {
+    globalThis.fetch = originalFetch
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
+
+test("invariant: device id is per-account and persisted", () => {
+  const dir = mkdtempSync(join(tmpdir(), "dumate-device-"))
+  try {
+    const a1 = _internal.deviceIdFor("acct-a", dir)
+    const a1Again = _internal.deviceIdFor("acct-a", dir)
+    const b1 = _internal.deviceIdFor("acct-b", dir)
+    assert.equal(a1, a1Again)
+    assert.notEqual(a1, b1)
+    assert.match(a1, /^1\|windows\.[0-9a-f]{64}$/)
+    assert.equal(_internal.deriveDeviceId("guid-1"), _internal.deriveDeviceId("guid-1"))
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
 })
 
 test("invariant: loadModels cache is reused for identical files and invalidated on change", () => {
