@@ -4,7 +4,7 @@ import { mkdtempSync, writeFileSync, rmSync } from "node:fs"
 import { join } from "node:path"
 import { tmpdir } from "node:os"
 import { DuMatePlugin, _internal } from "../index.mjs"
-import { importModels, loadModels } from "../models.mjs"
+import { importLiveModels, importModels, loadModels } from "../models.mjs"
 
 // Deterministic PRNG so failures reproduce exactly.
 function rng(seed) {
@@ -205,6 +205,21 @@ test("invariant: device id is per-account and persisted", () => {
   } finally {
     rmSync(dir, { recursive: true, force: true })
   }
+})
+
+test("invariant: importLiveModels keeps chat models and maps thinking to reasoning", () => {
+  const models = importLiveModels({ data: [
+    { id: "model-routing", limit: { input: 1000, output: 100 } },
+    { id: "model-text", limit: { input: 1000, output: 100 }, modalities: { input: ["text", "image"] }, thinking: { mode: "never" } },
+    { id: "kimi-k31", limit: { input: 100000, output: 10000 }, modalities: { input: ["text", "image", "video"] }, thinking: { mode: "switchable" } },
+    { id: "qwen3-embedding-4b", limit: { input: 1000, output: 100 } },
+    { id: "no-limit" },
+  ] })
+  assert.deepEqual(Object.keys(models).sort(), ["kimi-k31", "model-text"])
+  assert.equal(models["kimi-k31"].reasoning, true)
+  assert.equal(models["kimi-k31"].attachment, true)
+  assert.equal(models["kimi-k31"].limit.context, 100000)
+  assert.equal(models["model-text"].reasoning, false)
 })
 
 test("invariant: loadModels cache is reused for identical files and invalidated on change", () => {

@@ -100,16 +100,16 @@ input 侧只实测了四个（DeepSeek-V4.1 Flash 0.611、Kimi K3 1.213、Qwen3.
 - 排除内部任务路由、mock、OCR、embedding、reranker 和专用图像生成入口；重复别名去重。
 - 保留用户在 magpie 中自定义的模型和设置。
 
-2026-11-13 的清单中有 22 个对话入口，包括 DeepSeek、GLM、Kimi、Qwen、豆包和自动路由。**清单存在不代表账号有调用权限或每个模型均已测试。**
+模型清单优先从网关的 `/gateway/apis/v1/models` 实时拉取（每 10 分钟缓存一次，`provider.models` 钩子）；拉不到时回退到本地桌面配置/快照/包内参考清单。2026-12-22 的实时清单中有 19 个对话入口，包括豆包、文心、GLM、Kimi、Qwen 和自动路由；旧的 `deepseek-v41-flash`、`glm-53`、`glm-53-flash`、`kimi-k3` 等已从网关下架，继续请求会返回 `403 model_access_denied`。**清单存在不代表账号有调用权限或每个模型均已测试。**
 
-`dumate/deepseek-v41-flash` 的渠道配置为 1,000,000 tokens 输入/上下文、384,000 tokens 最大输出，支持图像输入；这是渠道声明，没有进行百万 tokens 极限测试。该模型通过本机 magpie 的小请求已返回成功。其他模型未逐一测试。
+`dumate/kimi-k31` 的渠道配置为 1,048,576 tokens 输入/上下文、128,000 tokens 最大输出，支持图像和视频输入；这是渠道声明，没有进行百万 tokens 极限测试。该模型通过本机小请求已返回成功（2026-12-22）。其他模型未逐一测试。
 
-成功读取后，将纯模型清单保存到 magpie 配置目录下的 `dumate-duanz/models.snapshot.json`。读取源文件失败或原文件删除时使用最近的快照；新安装且没有快照时使用包内带日期的参考清单。快照不包含 Cookie、密钥、源文件路径或 API 地址。清单回退只解决模型信息保存，不延长登录有效期。
+成功读取后，将纯模型清单保存到 magpie 配置目录下的 `dumate-duanz/models.snapshot.json`。读取源文件失败或原文件删除时使用最近的快照；新安装且没有快照时使用包内带日期的参考清单（`models.default.json`，2026-12-22 更新）。快照不包含 Cookie、密钥、源文件路径或 API 地址。清单回退只解决模型信息保存，不延长登录有效期。
 
 ```bash
 magpie provider models dumate
-magpie model spec dumate/deepseek-v41-flash
-magpie provider test dumate deepseek-v41-flash
+magpie model spec dumate/kimi-k31
+magpie provider test dumate kimi-k31
 ```
 
 最后一条会发一个真实请求，消耗少量积分。源代码变更后，需要重载插件才能更新运行中 host；重载也会清除内存里的 gateway token，接口异常期间请谨慎操作。Codex 的旧聊天可能保留旧模型信息；圆环依赖客户端收到窗口长度，不是名称中的“1M”文字。

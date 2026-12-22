@@ -1,67 +1,9 @@
 {
   "schema": 1,
   "models": {
-    "deepseek-v4-flash-0731": {
-      "id": "deepseek-v4-flash-0731",
-      "name": "deepseek-v4-flash-0731",
-      "limit": {
-        "context": 200000,
-        "output": 32000
-      },
-      "tool_call": true,
-      "reasoning": false,
-      "attachment": false,
-      "modalities": {
-        "input": [
-          "text"
-        ],
-        "output": [
-          "text"
-        ]
-      }
-    },
-    "deepseek-v4-pro": {
-      "id": "deepseek-v4-pro",
-      "name": "deepseek-v4-pro",
-      "limit": {
-        "context": 1000000,
-        "output": 384000
-      },
-      "tool_call": true,
-      "reasoning": false,
-      "attachment": false,
-      "modalities": {
-        "input": [
-          "text"
-        ],
-        "output": [
-          "text"
-        ]
-      }
-    },
-    "deepseek-v41-flash": {
-      "id": "deepseek-v41-flash",
-      "name": "deepseek-v41-flash",
-      "limit": {
-        "context": 1000000,
-        "output": 384000
-      },
-      "tool_call": true,
-      "reasoning": false,
-      "attachment": true,
-      "modalities": {
-        "input": [
-          "text",
-          "image"
-        ],
-        "output": [
-          "text"
-        ]
-      }
-    },
     "dm-auto-model/mm.L0": {
       "id": "dm-auto-model/mm.L0",
-      "name": "dm-auto-model/mm.L0",
+      "name": "自动·多模态 L0",
       "limit": {
         "context": 1000000,
         "output": 384000
@@ -81,7 +23,7 @@
     },
     "dm-auto-model/mm.L1": {
       "id": "dm-auto-model/mm.L1",
-      "name": "dm-auto-model/mm.L1",
+      "name": "自动·多模态 L1",
       "limit": {
         "context": 1000000,
         "output": 384000
@@ -101,7 +43,7 @@
     },
     "dm-auto-model/mm.L2": {
       "id": "dm-auto-model/mm.L2",
-      "name": "dm-auto-model/mm.L2",
+      "name": "自动·多模态 L2",
       "limit": {
         "context": 1000000,
         "output": 384000
@@ -121,7 +63,7 @@
     },
     "dm-auto-model/text.L0": {
       "id": "dm-auto-model/text.L0",
-      "name": "dm-auto-model/text.L0",
+      "name": "自动·文本 L0",
       "limit": {
         "context": 1000000,
         "output": 384000
@@ -141,13 +83,13 @@
     },
     "dm-auto-model/text.L1": {
       "id": "dm-auto-model/text.L1",
-      "name": "dm-auto-model/text.L1",
+      "name": "自动·文本 L1",
       "limit": {
         "context": 1048576,
-        "output": 1048576
+        "output": 128000
       },
       "tool_call": true,
-      "reasoning": false,
+      "reasoning": true,
       "attachment": true,
       "modalities": {
         "input": [
@@ -162,13 +104,13 @@
     },
     "dm-auto-model/text.L2": {
       "id": "dm-auto-model/text.L2",
-      "name": "dm-auto-model/text.L2",
+      "name": "自动·文本 L2",
       "limit": {
         "context": 983000,
         "output": 128000
       },
       "tool_call": true,
-      "reasoning": false,
+      "reasoning": true,
       "attachment": true,
       "modalities": {
         "input": [
@@ -183,7 +125,34 @@
     },
     "doubao-seed-2-0-pro": {
       "id": "doubao-seed-2-0-pro",
-      "name": "doubao-seed-2-0-pro",
+      "name": "豆包 Seed 2.0 Pro",
+      "limit": {
+        "context": 200000,
+        "output": 32000
+      },
+      "tool_call": true,
+      "reasoning": false,
+      "attachment": false,
+      "modalities": {
+        "input": [
+          "text"
+        ],
+        "output": [
+          "text"
+        ]
+      },
+      "cost": {
+        "input": 0.019246,
+        "output": 0.064152,
+        "cache": {
+          "read": 0.001925,
+          "write": 0.019246
+        }
+      }
+    },
+    "doubao-seed-2-1-lite": {
+      "id": "doubao-seed-2-1-lite",
+      "name": "豆包 Seed 2.1 Lite",
       "limit": {
         "context": 200000,
         "output": 32000
@@ -200,15 +169,15 @@
         ]
       }
     },
-    "ernie-4.5-turbo-vl-32k": {
-      "id": "ernie-4.5-turbo-vl-32k",
-      "name": "ernie-4.5-turbo-vl-32k",
+    "ernie-v55-flash-preview": {
+      "id": "ernie-v55-flash-preview",
+      "name": "文心 ERNIE-5.5 Flash Preview",
       "limit": {
-        "context": 200000,
-        "output": 32000
+        "context": 1024000,
+        "output": 1024000
       },
       "tool_call": true,
-      "reasoning": false,
+      "reasoning": true,
       "attachment": false,
       "modalities": {
         "input": [
@@ -219,9 +188,9 @@
         ]
       }
     },
-    "glm-53": {
-      "id": "glm-53",
-      "name": "glm-53",
+    "glm-5": {
+      "id": "glm-5",
+      "name": "GLM-5",
       "limit": {
         "context": 1000000,
         "output": 128000
@@ -232,48 +201,6 @@
       "modalities": {
         "input": [
           "text"
-        ],
-        "output": [
-          "text"
-        ]
-      }
-    },
-    "glm-53-flash": {
-      "id": "glm-53-flash",
-      "name": "glm-53-flash",
-      "limit": {
-        "context": 1000000,
-        "output": 128000
-      },
-      "tool_call": true,
-      "reasoning": false,
-      "attachment": true,
-      "modalities": {
-        "input": [
-          "text",
-          "image",
-          "video"
-        ],
-        "output": [
-          "text"
-        ]
-      }
-    },
-    "kimi-k3": {
-      "id": "kimi-k3",
-      "name": "kimi-k3",
-      "limit": {
-        "context": 1048576,
-        "output": 1048576
-      },
-      "tool_call": true,
-      "reasoning": false,
-      "attachment": true,
-      "modalities": {
-        "input": [
-          "text",
-          "image",
-          "video"
         ],
         "output": [
           "text"
@@ -282,13 +209,13 @@
     },
     "kimi-k31": {
       "id": "kimi-k31",
-      "name": "kimi-k31",
+      "name": "Kimi K3.1",
       "limit": {
         "context": 1048576,
-        "output": 1048576
+        "output": 128000
       },
       "tool_call": true,
-      "reasoning": false,
+      "reasoning": true,
       "attachment": true,
       "modalities": {
         "input": [
@@ -299,11 +226,19 @@
         "output": [
           "text"
         ]
+      },
+      "cost": {
+        "input": 0.011667,
+        "output": 0.03889,
+        "cache": {
+          "read": 0.001167,
+          "write": 0.011667
+        }
       }
     },
     "model-text": {
       "id": "model-text",
-      "name": "model-text",
+      "name": "自动路由（默认）",
       "limit": {
         "context": 1000000,
         "output": 384000
@@ -319,11 +254,19 @@
         "output": [
           "text"
         ]
+      },
+      "cost": {
+        "input": 0.200833,
+        "output": 0.669442,
+        "cache": {
+          "read": 0.020083,
+          "write": 0.200833
+        }
       }
     },
     "qwen2.5-vl-32b-instruct": {
       "id": "qwen2.5-vl-32b-instruct",
-      "name": "qwen2.5-vl-32b-instruct",
+      "name": "Qwen2.5-VL-32B",
       "limit": {
         "context": 200000,
         "output": 32000
@@ -338,11 +281,19 @@
         "output": [
           "text"
         ]
+      },
+      "cost": {
+        "input": 0.20183,
+        "output": 0.672766,
+        "cache": {
+          "read": 0.020183,
+          "write": 0.20183
+        }
       }
     },
     "qwen3.5-27b": {
       "id": "qwen3.5-27b",
-      "name": "qwen3.5-27b",
+      "name": "Qwen3.5-27B",
       "limit": {
         "context": 200000,
         "output": 32000
@@ -357,11 +308,19 @@
         "output": [
           "text"
         ]
+      },
+      "cost": {
+        "input": 0.006681,
+        "output": 0.02227,
+        "cache": {
+          "read": 0.000668,
+          "write": 0.006681
+        }
       }
     },
     "qwen3.5-35b-a3b": {
       "id": "qwen3.5-35b-a3b",
-      "name": "qwen3.5-35b-a3b",
+      "name": "Qwen3.5-35B-A3B",
       "limit": {
         "context": 200000,
         "output": 32000
@@ -376,11 +335,19 @@
         "output": [
           "text"
         ]
+      },
+      "cost": {
+        "input": 0.004986,
+        "output": 0.01662,
+        "cache": {
+          "read": 0.000499,
+          "write": 0.004986
+        }
       }
     },
     "qwen3.5-397b-a17b": {
       "id": "qwen3.5-397b-a17b",
-      "name": "qwen3.5-397b-a17b",
+      "name": "Qwen3.5-397B-A17B",
       "limit": {
         "context": 200000,
         "output": 32000
@@ -395,11 +362,19 @@
         "output": [
           "text"
         ]
+      },
+      "cost": {
+        "input": 0.009772,
+        "output": 0.032575,
+        "cache": {
+          "read": 0.000977,
+          "write": 0.009772
+        }
       }
     },
     "qwen3.8-max": {
       "id": "qwen3.8-max",
-      "name": "qwen3.8-max",
+      "name": "Qwen3.8 Max",
       "limit": {
         "context": 983000,
         "output": 128000
@@ -416,17 +391,54 @@
         "output": [
           "text"
         ]
+      },
+      "cost": {
+        "input": 0.207746,
+        "output": 0.633211,
+        "cache": {
+          "read": 0.020775,
+          "write": 0.207746
+        }
       }
     },
     "qwen38-flash": {
       "id": "qwen38-flash",
-      "name": "qwen38-flash",
+      "name": "Qwen3.8 Flash",
       "limit": {
         "context": 983000,
         "output": 128000
       },
       "tool_call": true,
-      "reasoning": false,
+      "reasoning": true,
+      "attachment": true,
+      "modalities": {
+        "input": [
+          "text",
+          "image",
+          "video"
+        ],
+        "output": [
+          "text"
+        ]
+      },
+      "cost": {
+        "input": 0.009972,
+        "output": 0.033239,
+        "cache": {
+          "read": 0.000997,
+          "write": 0.009972
+        }
+      }
+    },
+    "qwen4-max": {
+      "id": "qwen4-max",
+      "name": "Qwen4 Max",
+      "limit": {
+        "context": 983000,
+        "output": 128000
+      },
+      "tool_call": true,
+      "reasoning": true,
       "attachment": true,
       "modalities": {
         "input": [
@@ -440,6 +452,6 @@
       }
     }
   },
-  "excluded": 21,
-  "asOf": "2026-11-13"
+  "excluded": 0,
+  "asOf": "2026-12-22"
 }

@@ -56,6 +56,6 @@ test("imports limits and actual IDs; survives source deletion without persisting
     assert.deepEqual(loadModels({ sourcePath, snapshotPath }), imported)
     assert.equal(readFileSync(snapshotPath, "utf8"), saved)
     writeFileSync(snapshotPath, "invalid JSON")
-    assert.equal(loadModels({ sourcePath, snapshotPath })["deepseek-v41-flash"].limit.context, 1000000)
+    assert.equal(loadModels({ sourcePath, snapshotPath })["model-text"].limit.context, 1000000)
   } finally { rmSync(dir, { recursive: true, force: true }) }
 })

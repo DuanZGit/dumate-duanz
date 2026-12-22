@@ -56,6 +56,36 @@ export function importModels(config) {
   return { schema: 1, models, excluded }
 }
 
+// Live catalog from the gateway's OpenAI-compatible /models endpoint. Same
+// filter rules as importModels: chat entries only — internal routing/mock/
+// OCR/embedding/reranker ids and the image generator are dropped.
+export function importLiveModels(data) {
+  const list = Array.isArray(data) ? data : Array.isArray(data?.data) ? data.data : []
+  const models = Object.create(null)
+  for (const raw of list) {
+    const id = raw?.id
+    if (!validId(id)) continue
+    if ((id.startsWith("model-") && id !== "model-text") || /(?:embedding|reranker|ocr|^llm-mock$|^dumate-image)/i.test(id)) continue
+    const context = raw?.limit?.input ?? raw?.limit?.context
+    const output = raw?.limit?.output
+    if (!positive(context) || !positive(output)) continue
+    const input = modalities(raw?.modalities?.input)
+    if (!input.includes("text")) continue
+    const cost = catalogCost(id)
+    models[id] = {
+      id,
+      name: catalogLabel(id, id),
+      limit: { context, output },
+      tool_call: raw?.tool_call !== false,
+      reasoning: raw?.thinking ? raw.thinking.mode !== "never" : id === "deepseek-v41-flash" || raw?.reasoning === true,
+      attachment: input.some((x) => x !== "text"),
+      modalities: { input, output: ["text"] },
+    }
+    if (cost) models[id].cost = cost
+  }
+  return models
+}
+
 function fromSnapshot(snapshot) {
   if (snapshot?.schema !== 1) throw new Error("Unsupported catalog schema")
   return importModels({ provider: { QianfanPersonalQuota: { models: snapshot.models } } }).models

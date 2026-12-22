@@ -61,6 +61,7 @@ const CACHE_WRITE_FACTOR = 1
 export const AUTO_ROUTED = /^dm-auto-model\//
 
 export const NAMES = {
+  "doubao-seed-2-1-lite": "豆包 Seed 2.1 Lite",
   "deepseek-v4-flash-0731": "DeepSeek-V4-Flash-0731",
   "deepseek-v4-pro": "DeepSeek-V4 Pro",
   "deepseek-v41-flash": "DeepSeek-V4.1 Flash",
@@ -72,6 +73,8 @@ export const NAMES = {
   "dm-auto-model/text.L2": "自动·文本 L2",
   "doubao-seed-2-0-pro": "豆包 Seed 2.0 Pro",
   "ernie-4.5-turbo-vl-32k": "文心 ERNIE-4.5 Turbo VL",
+  "ernie-v55-flash-preview": "文心 ERNIE-5.5 Flash Preview",
+  "glm-5": "GLM-5",
   "glm-53": "GLM-5.3",
   "glm-53-flash": "GLM-5.3 Flash",
   "kimi-k3": "Kimi K3",
@@ -83,6 +86,7 @@ export const NAMES = {
   "qwen3.5-397b-a17b": "Qwen3.5-397B-A17B",
   "qwen3.8-max": "Qwen3.8 Max",
   "qwen38-flash": "Qwen3.8 Flash",
+  "qwen4-max": "Qwen4 Max",
 }
 
 const round = (n) => Math.round(n * 1e6) / 1e6

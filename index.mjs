@@ -22,7 +22,7 @@ import { mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from "no
 import { homedir } from "node:os"
 import { join } from "node:path"
 import { desktopUserDataDir } from "./paths.mjs"
-import { loadModels } from "./models.mjs"
+import { importLiveModels, loadModels } from "./models.mjs"
 
 const PROVIDER_ID = "dumate"
 const PROVIDER_NAME = "百度搭子 DuMate"
@@ -47,7 +47,8 @@ const DESKTOP_UA =
 
 const TOKEN_TTL_MS = 60 * 60 * 1000 // refresh token hourly; server gives ~14h
 
-// Fallback model catalog (gateway has no /models endpoint). model-text is the
+// Fallback model catalog used when the gateway's live /models list cannot be
+// fetched (signed out or offline). model-text is the
 // auto-routing alias the desktop app itself uses; the gateway resolves it to
 // live upstreams (observed 2026-10-26: responses always echo "model-text" —
 // the router hides upstream identity; id prefix is "gd-").
@@ -424,6 +425,29 @@ async function inlineRemoteImages(bodyText) {
 
 const tokenCache = new Map() // cookieHeader -> { token, expiresAt, pending }
 
+// Gateway model list, refreshed at most every 10 minutes per signed-in cookie
+// set. The desktop app's local config (and the bundled snapshot) go stale when
+// Baidu retires models; the gateway's /models endpoint is the live truth.
+const LIVE_MODELS_TTL_MS = 10 * 60 * 1000
+const liveModelsCache = new Map() // cookieHeader -> { at, models }
+
+async function fetchLiveModels(cookieHeader, signal) {
+  const hit = liveModelsCache.get(cookieHeader)
+  if (hit && Date.now() - hit.at < LIVE_MODELS_TTL_MS) return hit.models
+  const cred = await fetchGatewayToken(cookieHeader)
+  const res = await fetch(`${GATEWAY_BASE}/models`, {
+    headers: { Authorization: `Bearer ${cred.token}`, Accept: "application/json" },
+    redirect: "error",
+    signal: signal ?? AbortSignal.timeout(20_000),
+  })
+  if (res.status === 401) tokenCache.delete(cookieHeader)
+  if (!res.ok) throw new Error(`DuMate /models HTTP ${res.status}`)
+  const models = importLiveModels(await res.json())
+  if (!Object.keys(models).length) throw new Error("DuMate /models returned no chat models")
+  liveModelsCache.set(cookieHeader, { at: Date.now(), models })
+  return models
+}
+
 async function fetchGatewayToken(cookieHeader) {
   const cached = tokenCache.get(cookieHeader)
   if (cached && Date.now() < cached.expiresAt - 5 * 60_000) return cached
@@ -494,8 +518,24 @@ export const DuMatePlugin = async (input = {}) => {
 
     provider: {
       id: PROVIDER_ID,
-      async models(provider) {
-        return provider.models
+      async models(provider, { auth, signal } = {}) {
+        const fallback = provider?.models ?? {}
+        const cookies = Array.isArray(auth?.cookies) ? auth.cookies : null
+        if (!cookies?.length) return fallback
+        try {
+          const live = await fetchLiveModels(cookieHeaderOf(cookies), signal)
+          // Keep user-added models (ids outside the bundled/snapshot catalog)
+          // while dropping bundled ids the gateway no longer serves.
+          const bundled = loadModels({ stateDir: input.directory })
+          const merged = { ...live }
+          for (const [id, m] of Object.entries(fallback)) {
+            if (merged[id] || bundled[id]) continue
+            merged[id] = m
+          }
+          return merged
+        } catch {
+          return fallback
+        }
       },
     },
 
