@@ -10,6 +10,31 @@ export function desktopUserDataDir(platform = process.platform, env = process.en
   return join(env.XDG_CONFIG_HOME || join(home, ".config"), "qianfan-desktop-app")
 }
 
+const DEVICE_ID_RE = /^1\|windows\.[0-9a-f]{64}$/
+
+// The desktop app stores its device id at qianfan_desk_xdg/data/sts/device_id.json.
+// Missing file, broken JSON or an unexpected shape returns "" — callers must
+// not fabricate one. DUMATE_DEVICE_ID overrides for machines without the app.
+export function readDeviceId({ userDataDir = desktopUserDataDir(), env = process.env } = {}) {
+  const override = String(env.DUMATE_DEVICE_ID ?? "").trim()
+  if (DEVICE_ID_RE.test(override)) return override
+  const pick = (v) => {
+    if (typeof v === "string" && DEVICE_ID_RE.test(v.trim())) return v.trim()
+    if (v && typeof v === "object") {
+      for (const x of Object.values(v)) {
+        const hit = pick(x)
+        if (hit) return hit
+      }
+    }
+    return ""
+  }
+  try {
+    return pick(JSON.parse(readFileSync(join(userDataDir, "qianfan_desk_xdg", "data", "sts", "device_id.json"), "utf8")))
+  } catch {
+    return ""
+  }
+}
+
 export function discoverConfig({ userDataDir = desktopUserDataDir(), env = process.env } = {}) {
   const override = String(env.DUMATE_OPENCODE_CONFIG ?? "").trim()
   if (override) return isAbsolute(override) ? override : undefined

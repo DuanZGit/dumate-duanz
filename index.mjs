@@ -21,7 +21,7 @@ import { createDecipheriv, createHmac, randomUUID } from "node:crypto"
 import { mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from "node:fs"
 import { homedir } from "node:os"
 import { join } from "node:path"
-import { desktopUserDataDir } from "./paths.mjs"
+import { desktopUserDataDir, readDeviceId } from "./paths.mjs"
 import { importLiveModels, loadModels } from "./models.mjs"
 
 const PROVIDER_ID = "dumate"
@@ -620,6 +620,14 @@ export const DuMatePlugin = async (input = {}) => {
             const headers = new Headers(init?.headers ?? req?.headers)
             headers.set("Authorization", `Bearer ${cred.token}`)
             headers.set("Content-Type", "application/json")
+            // Some model backends (ernie-v55-flash-preview, qwen4-max) reject
+            // requests without the desktop device headers with 400
+            // "required headers invalid". Prefer the real desktop id; fall back
+            // to the per-account id used by check-in when no desktop install
+            // exists on this machine.
+            headers.set("X-Dumate-Prd-Source", "personal")
+            const deviceId = readDeviceId() || deviceIdFor(auth.accountId, stateDir)
+            if (deviceId) headers.set("X-Dumate-Device-Id", deviceId)
             headers.delete("x-api-key")
             headers.delete("content-length")
             const res = await fetch(req ? req.url : input, {
@@ -955,4 +963,5 @@ export const _internal = {
   inlineRemoteImages,
   deriveDeviceId,
   deviceIdFor,
+  readDeviceId,
 }

@@ -1,6 +1,45 @@
 import test from "node:test"
 import assert from "node:assert/strict"
+import { mkdtempSync, rmSync } from "node:fs"
+import { join } from "node:path"
+import { tmpdir } from "node:os"
 import { DuMatePlugin } from "../index.mjs"
+
+test("gateway requests carry the desktop device headers and override client-supplied ones", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "dumate-gateway-"))
+  try {
+    const hooks = await DuMatePlugin({ directory: dir })
+    const loader = await hooks.auth.loader(async () => ({
+      type: "oauth",
+      accountId: "acc-1",
+      cookies: [{ name: "bce-sessionid", value: "FAKE-SESSION-DEVICE", domain: ".baidu.com" }],
+    }))
+    const originalFetch = globalThis.fetch
+    try {
+      globalThis.fetch = async (url, init) => {
+        if (String(url).includes("/api/dumate/app/token/get")) {
+          return Response.json({ code: 0, result: { token: "FAKE-TOKEN", expired_at: new Date(Date.now() + 3600000).toISOString() } })
+        }
+        assert.equal(init.headers.get("X-Dumate-Prd-Source"), "personal")
+        assert.match(init.headers.get("X-Dumate-Device-Id") ?? "", /^1\|windows\.[0-9a-f]{64}$/)
+        return Response.json({ model: "ernie-v55-flash-preview", choices: [{ message: { content: "OK" } }] })
+      }
+      const r = await loader.fetch(
+        "https://dumate-svc.baidu.com/gateway/apis/v1/chat/completions",
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json", "X-Dumate-Prd-Source": "enterprise", "X-Dumate-Device-Id": "1|windows." + "0".repeat(64) },
+          body: JSON.stringify({ model: "ernie-v55-flash-preview", messages: [{ role: "user", content: "hi" }] }),
+        },
+      )
+      assert.equal(r.status, 200)
+    } finally {
+      globalThis.fetch = originalFetch
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true })
+  }
+})
 
 test("credentials are sent only to the official chat endpoint, without redirects", async () => {
   const hooks = await DuMatePlugin()
